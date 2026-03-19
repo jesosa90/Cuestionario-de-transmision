@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Reportes Compactos (Offline)</title>
+    <style>
+        /* --- ESTILOS CSS PROPIOS (REEMPLAZO DE TAILWIND) --- */
+        :root {
+            --bg-slate-50: #f8fafc;
+            --bg-slate-100: #f1f5f9;
+            --bg-slate-200: #e2e8f0;
+            --bg-slate-800: #1e293b;
+            --text-slate-500: #64748b;
+            --text-slate-700: #334155;
+            --text-slate-800: #1e293b;
+            --blue-600: #2563eb;
+            --blue-700: #1d4ed8;
+            --red-500: #ef4444;
+            --emerald-600: #059669;
+            --orange-500: #f97316;
+            --radius: 0.75rem;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-slate-50);
+            color: var(--text-slate-800);
+            margin: 0;
+            padding: 1rem;
+            min-height: 100vh;
+        }
+
+        /* Layout */
+        .container {
+            max-width: 1024px;
+            margin: 0 auto;
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid var(--bg-slate-200);
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+        }
+        @media (min-width: 768px) {
+            .grid-layout { grid-template-columns: 2fr 1fr; }
+            .h-full-md { min-height: 75vh; }
+        }
+
+        /* Header */
+        .header {
+            padding: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            color: white;
+            transition: background-color 0.3s;
+        }
+        .header-title { font-size: 1.5rem; font-weight: bold; display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+        .header-sub { opacity: 0.9; font-size: 0.875rem; margin-top: 0.25rem; }
+
+        /* Botones Header */
+        .nav-buttons {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.25rem;
+            border-radius: 0.5rem;
+            display: flex;
+        }
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: #bfdbfe;
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .nav-btn.active { background: white; color: var(--text-slate-800); shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .nav-btn:hover:not(.active) { background: rgba(255, 255, 255, 0.1); }
+
+        /* Toolbar Sticky */
+        .toolbar {
+            background: var(--bg-slate-100);
+            border-bottom: 1px solid var(--bg-slate-200);
+            padding: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .select-group { display: flex; align-items: center; gap: 0.75rem; width: 100%; }
+        select {
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid #cbd5e1;
+            font-weight: 600;
+            color: var(--text-slate-700);
+            flex-grow: 1;
+            max-width: 300px;
+        }
+
+        /* Formulario */
+        .scroll-area { overflow-y: auto; max-height: 75vh; padding: 1.5rem; }
+        .section-title {
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: var(--text-slate-500);
+            background: var(--bg-slate-100);
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            margin-bottom: 0.75rem;
+            border: 1px solid var(--bg-slate-200);
+        }
+        .question-card {
+            padding: 0.75rem;
+            border: 1px solid var(--bg-slate-100);
+            border-radius: 0.5rem;
+            background: rgba(248, 250, 252, 0.5);
+            margin-bottom: 0.75rem;
+            transition: border-color 0.2s;
+        }
+        .question-card:hover { border-color: #bfdbfe; }
+        .label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-slate-700); }
+        
+        /* Botones de Opción */
+        .options-grid { display: flex; gap: 0.5rem; }
+        .opt-btn {
+            flex: 1;
+            padding: 0.375rem 0.75rem;
+            border: 1px solid var(--bg-slate-200);
+            background: white;
+            color: var(--text-slate-500);
+            border-radius: 0.25rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .opt-btn:hover { background: var(--bg-slate-100); }
+        
+        /* Estados de botones seleccionados */
+        .opt-btn.active.no { background: var(--red-500); color: white; border-color: var(--red-500); }
+        .opt-btn.active.si { background: var(--emerald-600); color: white; border-color: var(--emerald-600); }
+        .opt-btn.active.na { background: var(--text-slate-500); color: white; border-color: var(--text-slate-500); }
+        .opt-btn.active.default { background: var(--emerald-600); color: white; border-color: var(--emerald-600); }
+
+        textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.375rem;
+            font-family: inherit;
+            font-size: 0.875rem;
+            box-sizing: border-box;
+        }
+        textarea:focus { outline: 2px solid var(--blue-600); border-color: transparent; }
+
+        /* Panel de Código */
+        .code-panel { background: #f8fafc; padding: 1.5rem; border-left: 1px solid var(--bg-slate-200); display: flex; flex-direction: column; }
+        .code-box {
+            background: white;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            border: 1px solid var(--bg-slate-200);
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            margin-bottom: 1rem;
+        }
+        .code-display {
+            background: var(--bg-slate-800);
+            color: #4ade80;
+            font-family: monospace;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            word-break: break-all;
+            min-height: 100px;
+            max-height: 250px;
+            overflow-y: auto;
+            font-size: 1rem;
+            margin-top: 0.5rem;
+        }
+        .btn-primary {
+            width: 100%;
+            background: var(--blue-600);
+            color: white;
+            border: none;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1rem;
+            transition: background 0.2s;
+        }
+        .btn-primary:hover { background: var(--blue-700); }
+        .btn-text { background: none; border: none; font-size: 0.75rem; color: #94a3b8; cursor: pointer; display: flex; align-items: center; gap: 0.25rem; }
+        .btn-text:hover { color: var(--red-500); }
+
+        /* Decode Mode */
+        .decode-container { padding: 3rem; background: rgba(248, 250, 252, 0.5); min-height: 60vh; }
+        .input-group { display: flex; gap: 0.5rem; max-width: 600px; margin: 0 auto 2rem auto; }
+        .input-lg { flex: 1; padding: 1rem; border: 1px solid #cbd5e1; border-radius: 0.75rem; font-family: monospace; }
+        
+        .result-card {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border: 1px solid var(--bg-slate-200);
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .result-header { padding: 1rem; color: white; display: flex; justify-content: space-between; align-items: center; }
+        .result-row { padding: 1rem; border-bottom: 1px solid var(--bg-slate-100); display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+        .result-row.full { grid-template-columns: 1fr; }
+        .result-val { font-weight: bold; text-align: right; }
+        .result-val.si { color: var(--emerald-600); }
+        .result-val.no { color: var(--red-500); }
+        .result-val.na { color: var(--text-slate-500); }
+        
+        /* Utilidades */
+        .hidden { display: none; }
+        .progress-bar { height: 6px; background: var(--bg-slate-200); border-radius: 999px; overflow: hidden; margin-top: 0.5rem; }
+        .progress-fill { height: 100%; transition: width 0.3s; }
+
+        /* Iconos SVG Inline */
+        .icon { width: 1.25rem; height: 1.25rem; vertical-align: middle; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="app">
+    <!-- El contenido se generará dinámicamente con JS -->
+</div>
+
+<script>
+    // --- DATOS Y CONFIGURACIÓN ---
+    const ICONS = {
+        settings: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+        zap: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        grid: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+        database: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
+        clipboard: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>',
+        rotate: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+        check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+        copy: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+    };
+
+    const FORMS = {
+        SECCIONADORES: {
+            id: 'SEC', name: 'SECCIONADORES AT', icon: ICONS.settings, color: '#1e3a8a',
+            sections: [
+                { title: "1. TIPO DE SECCIONADOR", questions: [{ id: "s_q1", text: "1. ¿Es seccionador en Aire (A) o SF6 (S)?", type: "choice", options: ["A", "S"] }] },
+                { title: "2. ALARMAS", questions: [{ id: "s_q2", text: "2. ¿Posee alguna alarma presente?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q2a", text: "2a. ¿Cual?", type: "text" }, { id: "s_q2b", text: "2b. ¿Alguna otra?", type: "text" }, { id: "s_q2c", text: "2c. ¿Es Real?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "VERIFICACIONES GENERALES", questions: [{ id: "s_q3", text: "3. ¿Se verificó la presión de SF6/Aire a pie del equipo? (Si aplica)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q4", text: "4. ¿Tiene maniobra a distancia? Despachos, API, etc", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q5", text: "5. ¿Tiene mando a pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q5a", text: "5a. ¿El resorte carga electricamente en forma correcta?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q5b", text: "5b. Si no carga electricamente. ¿se puede realizar la carga del resorte en forma manual?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q6", text: "6. ¿La señalización del equipo es correcta a distancia?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q6b", text: "6.b. ¿Y al pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q7", text: "7. En caso que no señalice bien, ¿se probó de maniobrarlo en forma manual para darle un mejor recorrido y ver si señaliza de forma correcta? (completar recorrido)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q8", text: "8. ¿Se puede visualizar o escuchar alguna falla o funcionamiento atipico del sistema mecánico de accionamiento?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "9. FALLA DE ENCLAVAMIENTO", questions: [{ id: "s_q9a", text: "9a. Al presionar el pulsador que habilita la maniobra manual, ¿se evidencia que el mecanismo para introducir la manija se encuentra trabado? (no hay movimiento o ruido de accionamiento)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q9b", text: "9b. ¿Se verificó la correcta posición y señalizacion de seccionadores aledaños y resto de equipos que pueden estar cortando la maniobra del equipo en cuestión?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q9c", text: "9c ¿Se verificó la correcta señalización del interruptor de acople? (aplica solo a SSEE con barras)", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "10. CASOS QUE NO COMPLETA RECORRIDO", questions: [{ id: "s_q10a", text: "10a. ¿El recorrido se interrumpe en el cierre o la apertura del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q10b", text: "10b. En los casos en que la falla se manifieste cuando se lo maniobra eléctricamente, la caja se queda haciendo fuerza hasta que corta o corta directamente antes de completar el recorrido?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q10c", text: "10c. ¿Se observa el guardamotor accionado?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q10d", text: "10d. ¿Actúa el contactor?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q10e", text: "10e. ¿Se probó de maniobrarlo de forma manual?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q10f", text: "10f. ¿El mecanismo se encuentra endurecido o se puede maniobrar normalmente?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q10g", text: "10g. ¿Se pueden identificar partes de potencia dañadas o en una incorrecta posición? (contactos de potencia descargados, doblados o superpuestos, transmisiones sueltas o dobladas, etc)", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "11. FALLAS EN SISTEMAS PAT", questions: [{ id: "s_q11a", text: "11a. En casos en que no se inserten bien las cuchillas, ¿se puede identificar polución o suciedad en la parte de potencia tanto fija como móvil o falta de alineación entre contactos hembra y macho?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q11b", text: "11b. Secc Aire. ¿los mecanismos de las cajas se encuentran alineados? (posición de \"Medialunas \" o \"Platos\")", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "s_q11c", text: "11c. Secc SF6. ¿Al colocar o retirar la manija para maniobrar, el mecanismo se encuentra endurecido?", type: "choice", options: ["SI", "NO", "N.A"] }] }
+            ]
+        },
+        INTERRUPTORES: {
+            id: 'INT', name: 'INTERRUPTORES AT', icon: ICONS.zap, color: '#312e81',
+            sections: [
+                { title: "1. ALARMAS", questions: [{ id: "i_q1", text: "1. ¿Posee alguna alarma presente?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "i_q1a", text: "1a. ¿Cual?", type: "text" }, { id: "i_q1b", text: "1b. ¿Alguna otra?", type: "text" }, { id: "i_q1c", text: "1c. ¿Es Real?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "2. VERIFICACIONES GENERALES", questions: [{ id: "i_q2", text: "2. ¿Se verificó la presión de SF6/Aire a pie del equipo? (Si aplica)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "i_q3", text: "3. ¿Tiene maniobra a distancia? Despachos, API, etc", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "i_q3a", text: "3a. ¿Tiene mando a pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "4. NO TIENE MANIOBRA", questions: [{ id: "i_q4a", text: "4a. El resorte carga electricamente en forma correcta?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "i_q4b", text: "4b. Si no carga electricamente, ¿se puede realizar la carga del resorte en forma manual?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "5. ANTE LA FALTA DE MANIOBRA", questions: [{ id: "i_q5a", text: "5a. ¿los LED de Desenganche Sano se encuentran encendidos?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "i_q5b", text: "5b. En caso de alguno se encuentre apagado y se pueda probar la maniobra, ¿el equipo posee apertura?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "i_q6", text: "6. ¿Se puede visualizar o escuchar alguna falla o funcionamiento atipico del sistema mecánico de accionamiento?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "7. PROBLEMAS DE SEÑALIZACIÓN", questions: [{ id: "i_q7a", text: "7a. ¿La señalización del equipo es correcta a distancia?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "i_q7b", text: "7b. ¿Y al pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }] }
+            ]
+        },
+        INTERRUPTORES_MT: {
+            id: 'IMT', name: 'INTERRUPTORES MT', icon: ICONS.grid, color: '#064e3b',
+            sections: [
+                { title: "1. ALARMAS Y GENERALES", questions: [{ id: "mt_q1", text: "1. ¿Posee alguna alarma presente?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q1a", text: "1a. ¿Cual?", type: "text" }, { id: "mt_q1b", text: "1b. ¿Alguna otra?", type: "text" }, { id: "mt_q1c", text: "1c. ¿Es Real?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q2", text: "2. ¿Se verificó la presión de SF6 a pie del equipo? (Si aplica)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q3", text: "3. ¿Tiene maniobra a distancia? Despachos, API, etc", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q3a", text: "3a. ¿Tiene mando a pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q3b", text: "3b. En caso de interruptor secundario ¿verificó secuencia de enclavamientos?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "4. NO TIENE MANIOBRA", questions: [{ id: "mt_q4a", text: "4a. El resorte carga electricamente en forma correcta?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q4b", text: "4b. Si no carga electricamente, ¿se puede realizar la carga del resorte en forma manual?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "5. ANTE LA FALTA DE MANIOBRA", questions: [{ id: "mt_q5a", text: "5a. ¿los LED de Desenganche Sano se encuentran encendidos?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q5b", text: "5b. En caso de alguno se encuentre apagado y se pueda probar la maniobra, ¿el equipo posee apertura?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q6", text: "6. ¿Se puede visualizar o escuchar alguna falla o funcionamiento atipico del sistema mecánico de accionamiento?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "7. SEÑALIZACIÓN", questions: [{ id: "mt_q7a", text: "7a. ¿La señalización del equipo es correcta a distancia?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q7b", text: "7b. ¿Y al pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "8. FALLA EN INSERCIÓN O EXTRACCIÓN", questions: [{ id: "mt_q8a", text: "8a. ¿Completó el recorrido?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q8b", text: "8b. ¿Endurecimiento?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q8c", text: "8c. ¿Verificó sistema de enclavamiento? (puerta trasera abierta, seccionador de PAT abrió correctamente)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q9", text: "9. ¿Queda la pantalla abierta al extraer el interruptor? (si aplica)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q10", text: "10. ¿Hay interruptor de reserva? (Realizar cambio de interruptor y tomar nro de serie del averiado)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "mt_q11", text: "11. ¿Funciona en forma correcta? (Interruptor y señalización)", type: "choice", options: ["SI", "NO", "N.A"] }] }
+            ]
+        },
+        BANCO_CAPACITORES: {
+            id: 'BCO', name: 'BANCO DE CAPACITORES', icon: ICONS.database, color: '#9a3412',
+            sections: [
+                { title: "1. ALARMAS Y GENERALES", questions: [{ id: "bc_q1", text: "1. ¿Posee alguna alarma presente?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q1a", text: "1a. ¿Cual?", type: "text" }, { id: "bc_q1b", text: "1b. ¿Alguna otra?", type: "text" }, { id: "bc_q1c", text: "1c. ¿Es Real?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q2", text: "2. ¿Se verificó la presión de SF6/Aire a pie del equipo? (Si aplica)", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q3", text: "3. ¿Tiene maniobra a distancia? Despachos, API, etc", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q3a", text: "3a. ¿Tiene mando a pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "4. NO TIENE MANIOBRA", questions: [{ id: "bc_q4a", text: "4a. El resorte carga electricamente en forma correcta?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q4b", text: "4b. Si no carga electricamente, ¿se puede realizar la carga del resorte en forma manual?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "5. ANTE LA FALTA DE MANIOBRA", questions: [{ id: "bc_q5a", text: "5a. ¿los LED de Desenganche Sano se encuentran encendidos?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q5b", text: "5b. En caso de alguno se encuentre apagado y se pueda probar la maniobra, ¿el equipo posee apertura?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q6", text: "6. ¿Se puede visualizar o escuchar alguna falla o funcionamiento atipico del sistema mecánico de accionamiento?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "7. PROBLEMAS DE SEÑALIZACIÓN", questions: [{ id: "bc_q7a", text: "7a. ¿La señalización del equipo es correcta a distancia?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q7b", text: "7b. ¿Y al pie del equipo?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "8. PROBLEMAS SECCIONADOR PPAL.", questions: [{ id: "bc_q8a", text: "8a. Al presionar el pulsador que habilita la maniobra del secc PPAL, ¿actúa la bobina de enclavamiento?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q8b", text: "8b. ¿verificó moviendo levemente la palanca de maniobra si actúa la bobina?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q9", text: "9. ¿El seccionador principal habilita el recorrido?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q9a", text: "9a. ¿Endurecimiento?", type: "choice", options: ["SI", "NO", "N.A"] }] },
+                { title: "10. SECCIONADOR PAT (DESCARGADOR)", questions: [{ id: "bc_q10a", text: "10a. Al presionar pulsador maniobra PAT, ¿actúa la bobina de enclavamiento?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q10b", text: "10b. ¿Verificó moviendo levemente la palanca de maniobra si funciona?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q11", text: "11. ¿El seccionador de PAT (descargador) completa el recorrido?", type: "choice", options: ["SI", "NO", "N.A"] }, { id: "bc_q11a", text: "11a. ¿Endurecimiento?", type: "choice", options: ["SI", "NO", "N.A"] }] }
+            ]
+        }
+    };
+
+    const ENCODE_MAP = { "SI": "1", "A": "A", "NO": "0", "S": "S", "N.A": "X", "": "_" };
+    const DECODE_MAP = { "1": "SI", "A": "Aire", "0": "NO", "S": "SF6", "X": "N.A", "_": "Sin Resp." };
+
+    // Estado Global Simulado
+    let state = {
+        mode: 'encode', // 'encode' | 'decode'
+        currentFormKey: 'SECCIONADORES',
+        answers: {},
+        decodeInput: '',
+        decodedData: null
+    };
+
+    // --- LOGICA DEL PROGRAMA ---
+
+    function init() {
+        render();
+    }
+
+    function setMode(newMode) {
+        state.mode = newMode;
+        if (newMode === 'decode') state.decodedData = null;
+        render();
+    }
+
+    function setFormKey(key) {
+        if (Object.keys(state.answers).length > 0) {
+            if (!confirm("Cambiar de equipo borrará las respuestas actuales. ¿Continuar?")) return;
+        }
+        state.answers = {};
+        state.currentFormKey = key;
+        render();
+    }
+
+    function handleAnswer(qId, val) {
+        state.answers[qId] = val;
+        
+        // Calcular si excedemos limite
+        const code = generateCode(state.currentFormKey, state.answers);
+        if (code.length > 1000) {
+            alert("Límite de caracteres alcanzado. Acorta tus respuestas de texto.");
+            // Revertir cambio simple (no perfecto, pero funcional para este demo)
+             state.answers[qId] = val.slice(0, -1);
+        }
+        
+        renderCodePanel(); // Solo re-renderizar panel derecho para velocidad
+        updateInputs(); // Actualizar inputs visuales
+    }
+
+    function clearForm() {
+        if (confirm("¿Borrar todo el formulario actual?")) {
+            state.answers = {};
+            render();
+        }
+    }
+
+    function generateCode(formKey, answersObj) {
+        const form = FORMS[formKey];
+        const flatQuestions = form.sections.flatMap(s => s.questions);
+        
+        let codeString = "";
+        let textAnswers = [];
+
+        flatQuestions.forEach(q => {
+            const val = answersObj[q.id] || "";
+            if (q.type === 'choice') {
+                codeString += ENCODE_MAP[val] || "_";
+            } else if (q.type === 'text') {
+                const cleanText = val.replace(/[\n|#]/g, " ").trim();
+                textAnswers.push(cleanText);
+            }
+        });
+
+        const fullString = `${form.id}:${codeString}#${textAnswers.join('|')}`;
+        return fullString.slice(0, 1000);
+    }
+
+    function handleDecode() {
+        try {
+            const input = state.decodeInput.trim();
+            if (!input.includes('#') || !input.includes(':')) {
+                alert("Código inválido: Formato incorrecto.");
+                return;
+            }
+
+            const [prefixSection, textPart] = input.split('#');
+            const [formId, fixedPart] = prefixSection.split(':');
+            const textValues = textPart.split('|');
+
+            let targetFormKey = null;
+            if (formId === 'SEC') targetFormKey = 'SECCIONADORES';
+            else if (formId === 'INT') targetFormKey = 'INTERRUPTORES';
+            else if (formId === 'IMT') targetFormKey = 'INTERRUPTORES_MT';
+            else if (formId === 'BCO') targetFormKey = 'BANCO_CAPACITORES';
+            else {
+                alert("Código inválido: Tipo de equipo desconocido.");
+                return;
+            }
+
+            const targetForm = FORMS[targetFormKey];
+            const targetQuestions = targetForm.sections.flatMap(s => s.questions);
+            let decodedResults = {};
+            let textIndex = 0;
+            let fixedIndex = 0;
+
+            targetQuestions.forEach((q) => {
+                if (q.type === 'choice') {
+                    const char = fixedPart[fixedIndex] || "_";
+                    decodedResults[q.id] = DECODE_MAP[char] || "Desconocido";
+                    fixedIndex++;
+                } else {
+                    decodedResults[q.id] = textValues[textIndex] || "";
+                    textIndex++;
+                }
+            });
+
+            state.decodedData = { results: decodedResults, questions: targetQuestions, formConfig: targetForm };
+            render();
+
+        } catch (e) {
+            console.error(e);
+            alert("Error al procesar el código.");
+        }
+    }
+
+    function copyToClipboard(text) {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.left = "-9999px";
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            alert("¡Copiado al portapapeles!");
+        } catch (err) {
+            alert("Error al copiar. Hazlo manualmente.");
+        }
+        document.body.removeChild(textarea);
+    }
+
+    function copyReport() {
+        if (!state.decodedData) return;
+        let reportText = `📋 REPORTE RECUPERADO: ${state.decodedData.formConfig.name}\n`;
+        reportText += "========================================\n\n";
+        state.decodedData.questions.forEach(q => {
+             const answer = state.decodedData.results[q.id];
+             reportText += `• ${q.text}\n  -> ${answer}\n`;
+        });
+        reportText += "\n========================================";
+        copyToClipboard(reportText);
+    }
+
+    // --- RENDERIZADO (DOM MANIPULATION) ---
+
+    function render() {
+        const app = document.getElementById('app');
+        const currentForm = FORMS[state.currentFormKey];
+        
+        // Header
+        let html = `
+            <div class="header" style="background-color: ${currentForm.color}">
+                <div class="header-info">
+                    <h1 class="header-title">${currentForm.icon} CUESTIONARIO DE TRANSMISIÓN</h1>
+                    <div class="header-sub">Sistema Offline v1.0</div>
+                </div>
+                <div class="nav-buttons">
+                    <button class="nav-btn ${state.mode === 'encode' ? 'active' : ''}" onclick="setMode('encode')">Nuevo Reporte</button>
+                    <button class="nav-btn ${state.mode === 'decode' ? 'active' : ''}" onclick="setMode('decode')">Leer Código</button>
+                </div>
+            </div>
+        `;
+
+        // Content
+        if (state.mode === 'encode') {
+            html += renderEncodeMode(currentForm);
+        } else {
+            html += renderDecodeMode();
+        }
+
+        app.innerHTML = html;
+        
+        // Post-render actions
+        if(state.mode === 'encode') {
+            renderCodePanel();
+            // Bind textareas manually to avoid losing focus on re-render (handled by specific updates usually, but simplified here)
+            // Note: In this simple implementation, onkeyup handles state. To prevent focus loss, we don't full re-render on text input, only on structure change.
+        }
+    }
+
+    function renderEncodeMode(currentForm) {
+        return `
+            <div class="grid-layout">
+                <div class="left-panel">
+                    <div class="toolbar">
+                        <div class="select-group">
+                            <span>EQUIPO:</span>
+                            <select onchange="setFormKey(this.value)">
+                                <option value="SECCIONADORES" ${state.currentFormKey === 'SECCIONADORES' ? 'selected' : ''}>SECCIONADORES AT</option>
+                                <option value="INTERRUPTORES" ${state.currentFormKey === 'INTERRUPTORES' ? 'selected' : ''}>INTERRUPTORES AT</option>
+                                <option value="INTERRUPTORES_MT" ${state.currentFormKey === 'INTERRUPTORES_MT' ? 'selected' : ''}>INTERRUPTORES MT</option>
+                                <option value="BANCO_CAPACITORES" ${state.currentFormKey === 'BANCO_CAPACITORES' ? 'selected' : ''}>BANCO DE CAPACITORES</option>
+                            </select>
+                        </div>
+                        <button class="btn-text" onclick="clearForm()">
+                            ${ICONS.rotate} Limpiar
+                        </button>
+                    </div>
+
+                    <div class="scroll-area">
+                        ${currentForm.sections.map(sec => `
+                            <div>
+                                <div class="section-title">${sec.title}</div>
+                                ${sec.questions.map(q => renderQuestion(q)).join('')}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div class="code-panel">
+                    <div class="code-box">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#94a3b8; font-weight:bold; margin-bottom:0.5rem;">
+                            <span>CÓDIGO GENERADO</span>
+                            <span style="color:${currentForm.color}">${currentForm.id}</span>
+                        </div>
+                        <div id="generated-code-display" class="code-display"></div>
+                        <div class="progress-bar">
+                             <div id="progress-fill" class="progress-fill" style="width: 0%; background: #10b981;"></div>
+                        </div>
+                        <div style="text-align:right; font-size:0.75rem; color:#64748b; margin-top:0.25rem;">
+                            <span id="char-count">0</span>/1000
+                        </div>
+                    </div>
+                    <button class="btn-primary" onclick="copyCodeFromState()">
+                        ${ICONS.clipboard} Copiar Código
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderQuestion(q) {
+        const val = state.answers[q.id] || "";
+        if (q.type === 'choice') {
+            return `
+                <div class="question-card">
+                    <label class="label">${q.text}</label>
+                    <div class="options-grid" id="opts-${q.id}">
+                        ${q.options.map(opt => {
+                             let activeClass = val === opt ? 'active ' : '';
+                             if (activeClass) {
+                                 if (opt === 'NO') activeClass += 'no';
+                                 else if (opt === 'SI' || opt === 'A' || opt === 'S') activeClass += 'si';
+                                 else if (opt === 'N.A') activeClass += 'na';
+                                 else activeClass += 'default';
+                             }
+                             return `<button class="opt-btn ${activeClass}" onclick="handleAnswer('${q.id}', '${opt}')">${opt}</button>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        } else {
+            return `
+                <div class="question-card">
+                    <label class="label">${q.text}</label>
+                    <textarea rows="3" placeholder="Escriba aquí..." oninput="handleAnswer('${q.id}', this.value)">${val}</textarea>
+                </div>
+            `;
+        }
+    }
+
+    function updateInputs() {
+        // Actualiza las clases de los botones sin re-renderizar todo el HTML para mantener foco y velocidad
+        // Esta función es opcional en este diseño simple, pero ayuda a la reactividad visual
+        const currentForm = FORMS[state.currentFormKey];
+        const questions = currentForm.sections.flatMap(s => s.questions);
+        questions.filter(q => q.type === 'choice').forEach(q => {
+            const container = document.getElementById(`opts-${q.id}`);
+            if (container) {
+                const val = state.answers[q.id];
+                Array.from(container.children).forEach(btn => {
+                    const opt = btn.innerText;
+                    btn.className = 'opt-btn'; // reset
+                    if (val === opt) {
+                        btn.classList.add('active');
+                        if (opt === 'NO') btn.classList.add('no');
+                        else if (opt === 'SI' || opt === 'A' || opt === 'S') btn.classList.add('si');
+                        else if (opt === 'N.A') btn.classList.add('na');
+                        else btn.classList.add('default');
+                    }
+                });
+            }
+        });
+    }
+
+    function renderCodePanel() {
+        const codeEl = document.getElementById('generated-code-display');
+        const countEl = document.getElementById('char-count');
+        const fillEl = document.getElementById('progress-fill');
+        
+        if (!codeEl) return;
+
+        const code = generateCode(state.currentFormKey, state.answers);
+        codeEl.innerText = code;
+        countEl.innerText = code.length;
+        
+        const pct = Math.min((code.length / 1000) * 100, 100);
+        fillEl.style.width = `${pct}%`;
+        fillEl.style.backgroundColor = code.length >= 1000 ? '#ef4444' : '#10b981';
+    }
+    
+    function copyCodeFromState() {
+        const code = generateCode(state.currentFormKey, state.answers);
+        copyToClipboard(code);
+    }
+
+    function renderDecodeMode() {
+        let resultsHtml = '';
+        if (state.decodedData) {
+            resultsHtml = `
+                <div class="result-card">
+                    <div class="result-header" style="background: ${state.decodedData.formConfig.color}">
+                        <div style="font-weight:bold; display:flex; align-items:center; gap:0.5rem;">
+                            ${ICONS.check} Reporte Recuperado
+                        </div>
+                        <button class="nav-btn" style="border:1px solid rgba(255,255,255,0.3); padding: 0.25rem 0.5rem; font-size:0.75rem;" onclick="copyReport()">
+                            ${ICONS.copy} COPIAR
+                        </button>
+                    </div>
+                    <div>
+                        ${state.decodedData.questions.map(q => {
+                            const val = state.decodedData.results[q.id];
+                            const isText = q.type === 'text';
+                            let valClass = 'result-val';
+                            if (val === 'SI') valClass += ' si';
+                            if (val === 'NO') valClass += ' no';
+                            if (val === 'N.A') valClass += ' na';
+                            
+                            if (isText) {
+                                return `
+                                    <div class="result-row full">
+                                        <div style="font-size:0.875rem; color:#64748b; margin-bottom:0.25rem;">${q.text}</div>
+                                        <div style="background:#f8fafc; padding:0.75rem; border-radius:0.5rem; border:1px solid #e2e8f0; font-weight:bold; color:#334155;">${val}</div>
+                                    </div>
+                                `;
+                            } else {
+                                return `
+                                    <div class="result-row">
+                                        <div style="font-size:0.875rem; color:#64748b;">${q.text}</div>
+                                        <div class="${valClass}">${val}</div>
+                                    </div>
+                                `;
+                            }
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="decode-container">
+                <div style="text-align:center; margin-bottom:2rem;">
+                    <h2 style="font-size:1.25rem; font-weight:bold; color:var(--text-slate-800);">Decodificador de Reportes</h2>
+                    <p style="color:var(--text-slate-500); font-size:0.875rem;">Pega aquí el código generado para leerlo.</p>
+                </div>
+                
+                <div class="input-group">
+                    <input type="text" class="input-lg" placeholder="Ej: SEC:10X1...#Observacion" 
+                           value="${state.decodeInput}" 
+                           oninput="state.decodeInput = this.value">
+                    <button class="btn-primary" style="width:auto; padding:0 2rem;" onclick="handleDecode()">
+                        Traducir
+                    </button>
+                </div>
+
+                ${resultsHtml}
+            </div>
+        `;
+    }
+
+    // Iniciar app
+    init();
+
+</script>
+
+</body>
+</html>
